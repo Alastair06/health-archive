@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="健康档案" />
+  <meta name="theme-color" content="#1177E4" />
+  <title>个人健康档案工作台</title>
+  <link rel="stylesheet" href="./styles.css?v=20261209231021" />
+  <script src="./vendor/echarts.min.js" defer></script>
+  <script type="module" src="./js/main.js?v=20261209231021"></script>
+  <meta name="health-app-mode" content="static" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="M9 12h2l1.5-3 2 6L16 12h1.5"/>
+        </svg>
+      </div>
+      <span class="brand-title">个人健康档案工作台</span>
+      <span class="brand-ver">本地隐私库</span>
+    </div>
+
+    <select class="member-select" id="member-select" aria-label="切换家庭成员"></select>
+
+    <nav class="nav-tabs" id="nav-tabs" aria-label="主工作区导航">
+      <button class="nav-tab active" data-tab="overview" type="button">健康总览</button>
+      <button class="nav-tab" data-tab="trends" type="button">指标趋势</button>
+      <button class="nav-tab" data-tab="imaging" type="button">影像档案</button>
+      <button class="nav-tab" data-tab="ingest" type="button">报告录入</button>
+    </nav>
+
+    <div class="top-actions" id="top-actions">
+      <div class="member-pills" id="member-pills" role="group" aria-label="成员切换"></div>
+      <button class="btn btn-sm" id="btn-edit-member" type="button" title="编辑当前成员信息">成员设置</button>
+      <button class="btn btn-sm" id="btn-add-member" type="button">+ 新增成员</button>
+      <span class="mobile-sync-tag" id="mobile-sync-tag"></span>
+    </div>
+  </header>
+
+  <main id="workspace" class="workspace">
+    <div class="skeleton" aria-label="正在加载健康档案"></div>
+  </main>
+
+  <!-- 新增成员弹窗 -->
+  <div id="member-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="member-modal-title">
+    <div class="modal-card">
+      <div class="panel-head">
+        <h2 class="panel-title" id="member-modal-title">新增家庭成员档案</h2>
+        <button class="btn btn-sm" id="btn-close-member-modal" type="button">关闭</button>
+      </div>
+      <form id="member-form" style="display:flex;flex-direction:column;gap:14px;">
+        <label style="display:flex;flex-direction:column;gap:6px;">
+          <span class="sec-sub">成员姓名（UI 正常展示，导出报告自动脱离敏感编号）</span>
+          <input class="input-ctrl" id="m-name" required placeholder="输入真实姓名" />
+        </label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <label style="display:flex;flex-direction:column;gap:6px;">
+            <span class="sec-sub">性别</span>
+            <select class="select-ctrl" id="m-gender">
+              <option value="M">男</option>
+              <option value="F">女</option>
+              <option value="U">暂不指定</option>
+            </select>
+          </label>
+          <label style="display:flex;flex-direction:column;gap:6px;">
+            <span class="sec-sub">出生年份（选填）</span>
+            <input class="input-ctrl" id="m-birth-year" type="number" min="1920" max="2026" placeholder="例如 1988" />
+          </label>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;">
+          <button class="btn btn-sm hidden" id="btn-delete-member" type="button" style="color:var(--red-fg);border-color:var(--red-border);background:var(--red-bg);">删除该成员</button>
+          <div style="display:flex;gap:10px;margin-left:auto;">
+            <button class="btn" id="btn-cancel-member" type="button">取消</button>
+            <button class="btn btn-primary" type="submit">保存成员</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 滑出抽屉（单次体检原貌详情等） -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="drawer-panel" id="drawer-panel"></div>
+  </div>
+
+  <!-- 非阻塞提示 -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- 移动端底部固定导航栏 -->
+  <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="移动端底部导航">
+    <button class="mobile-nav-item active" data-tab="overview" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 13h8V3H3v10zM13 21h8V11h-8v10zM13 3v6h8V3h-8zM3 21h8v-6H3v6z"/>
+      </svg>
+      <span>健康总览</span>
+    </button>
+    <button class="mobile-nav-item" data-tab="trends" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+      </svg>
+      <span>指标趋势</span>
+    </button>
+    <button class="mobile-nav-item" data-tab="imaging" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <circle cx="8.5" cy="8.5" r="1.5"/>
+        <path d="m21 15-5-5L5 21"/>
+      </svg>
+      <span>影像档案</span>
+    </button>
+    <button class="mobile-nav-item local-only" data-tab="ingest" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 5v14M5 12h14"/>
+      </svg>
+      <span>报告录入</span>
+    </button>
+  </nav>
+
+  <!-- 移动端目录选择弹出层 -->
+  <div id="mobile-picker-backdrop" class="picker-backdrop hidden" role="dialog" aria-modal="true" aria-label="目录选择">
+    <div class="picker-sheet" id="mobile-picker-sheet"></div>
+  </div>
+
+  <!-- GitHub Pages 端到端加密锁屏 -->
+  <div id="vault-lock-screen" class="vault-lock-backdrop hidden" role="dialog" aria-modal="true" aria-label="加密档案解锁"></div>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
+  </script>
+</body>
+</html>
